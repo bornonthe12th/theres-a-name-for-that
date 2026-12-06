@@ -451,3 +451,88 @@ def parcel(c, x, y, w, h):
     rr(c, x, y - h, x + w, y, 4); fill(c, (196, 160, 112)); rr(c, x, y - h, x + w, y, 4); stroke(c, (160, 124, 80), 3)
     c.rectangle(x + w * .42, y - h, w * .16, h); fill(c, (220, 200, 160))
     c.rectangle(x + 10, y - h + 12, w * .3, 18); fill(c, (240, 236, 228))
+
+# ---------------- sunk cost (ep06): water tank, coins, Concorde, ticket, umbrella, rain ----------------
+WATER = (150, 176, 184); WATER_D = (108, 136, 150); BRASS = (204, 168, 84); BRASS_D = (160, 126, 56)
+
+def coin(c, x, y, r=34, rot=0.0, col=BRASS, a=1.0):
+    """A coin seen face-on; rot squashes it horizontally (0 = round, 1 = edge-on) for a tumbling look."""
+    sx = max(.12, abs(math.cos(rot * math.pi / 2)))
+    c.save(); c.translate(x, y); c.scale(sx, 1)
+    c.arc(0, 0, r, 0, 2 * math.pi); fill(c, col, a)
+    c.arc(0, 0, r * .74, 0, 2 * math.pi); stroke(c, BRASS_D, max(2, r * .1), a)
+    c.arc(0, 0, r, 0, 2 * math.pi); stroke(c, BRASS_D, max(2, r * .08), a)
+    c.restore()
+
+def tank(c, x0, y0, x1, y1, water_top, t=0.0, glass=(240, 238, 232)):
+    """Glass tank in cross-section: water from water_top down to y1, a gently moving surface line."""
+    c.rectangle(x0, y0, x1 - x0, y1 - y0); fill(c, glass, .35)
+    c.move_to(x0, water_top)
+    n = 24
+    for i in range(n + 1):
+        x = x0 + (x1 - x0) * i / n; c.line_to(x, water_top + 6 * math.sin(i * .9 + t * 2.2))
+    c.line_to(x1, y1); c.line_to(x0, y1); c.close_path()
+    g = cairo.LinearGradient(0, water_top, 0, y1)
+    g.add_color_stop_rgba(0, *rgb(WATER), .85); g.add_color_stop_rgba(1, *rgb(WATER_D), .95)
+    c.set_source(g); c.fill()
+    for i in range(3):   # light ripples
+        yy = water_top + 40 + i * 36
+        c.move_to(x0 + 40 + i * 50, yy); c.line_to(x0 + 140 + i * 50, yy); stroke(c, (230, 240, 242), 3, .35)
+    c.move_to(x0, y0 - 10); c.line_to(x0, y1); c.line_to(x1, y1); c.line_to(x1, y0 - 10); stroke(c, (90, 96, 100), 6)
+
+def sinking_coin(c, x, t, t0, top, floor, r=30, seed=0, drift=1.0, drop=150):
+    """Coin dropped at t0 from above `top`; slows when it hits the water and settles on `floor`."""
+    if t < t0: return
+    rnd = random.Random(seed); dt = t - t0
+    ta = .35                                   # fall through the air
+    if dt < ta: y = top - drop + drop * (dt / ta) ** 2; rot = dt * 6
+    else:
+        k = 1 - math.exp(-(dt - ta) * 1.6)     # slow drift down through water
+        y = top + (floor - r - top) * k; rot = (dt - ta) * 2.5 * (1 - k) + ta * 6
+    xx = x + drift * 18 * math.sin((dt + rnd.random() * 3) * 3) * (1 - min(1, dt / 2.5))
+    coin(c, xx, y, r, rot % 2)
+
+def concorde(c, x, y, s=1.0, col=(246, 243, 236), edge=(60, 58, 56)):
+    """Delta-wing supersonic airliner in side/plan silhouette, nose to the right. (x, y) = centre."""
+    c.save(); c.translate(x, y); c.scale(s, s)
+    c.move_to(-260, -6); c.line_to(210, -14); c.curve_to(250, -12, 285, -2, 300, 4)   # fuselage top + drooped nose
+    c.curve_to(280, 10, 240, 14, 200, 14); c.line_to(-250, 14); c.close_path()
+    c.set_source_rgba(*rgb(col), 1); c.fill_preserve(); c.set_source_rgba(*rgb(edge), 1); c.set_line_width(4); c.stroke()
+    c.move_to(-30, 8); c.curve_to(-110, 40, -200, 70, -250, 80); c.line_to(-240, 14); c.close_path()   # delta wing
+    c.set_source_rgba(*rgb(col), 1); c.fill_preserve(); c.set_source_rgba(*rgb(edge), 1); c.stroke()
+    c.move_to(-200, -6); c.line_to(-250, -80); c.line_to(-230, -80); c.line_to(-150, -8); c.close_path()   # tail fin
+    c.set_source_rgba(*rgb(col), 1); c.fill_preserve(); c.set_source_rgba(*rgb(edge), 1); c.stroke()
+    for i in range(9): c.arc(160 - i * 34, -2, 3.5, 0, 2 * math.pi); fill(c, edge)
+    c.restore()
+
+def ticket(c, x0, y0, w, h, col=(250, 236, 200), edge=(170, 140, 90)):
+    """Admission ticket with notched ends and a perforated stub."""
+    r = h * .14
+    c.new_sub_path(); c.move_to(x0, y0); c.line_to(x0 + w, y0)
+    c.arc_negative(x0 + w, y0 + h / 2, r, -math.pi / 2, math.pi / 2); c.line_to(x0 + w, y0 + h)
+    c.line_to(x0, y0 + h); c.arc_negative(x0, y0 + h / 2, r, math.pi / 2, -math.pi / 2); c.close_path()
+    c.set_source_rgba(*rgb(col), 1); c.fill_preserve(); c.set_source_rgba(*rgb(edge), 1); c.set_line_width(3); c.stroke()
+    c.set_dash([8, 7]); c.move_to(x0 + w * .74, y0 + 8); c.line_to(x0 + w * .74, y0 + h - 8); stroke(c, edge, 3); c.set_dash([])
+
+def umbrella(c, x, y, s=1.0, col=(60, 70, 84), open_=1.0):
+    """Umbrella; (x, y) = tip of the handle at the bottom. open_ 0 closed .. 1 open."""
+    c.save(); c.translate(x, y); c.scale(s, s)
+    c.move_to(0, 0); c.line_to(0, -300); stroke(c, (60, 56, 52), 7)
+    c.arc_negative(-18, 0, 18, 0, math.pi); stroke(c, (60, 56, 52), 7)
+    w = 40 + 200 * open_
+    c.move_to(-w, -270 + 40 * (1 - open_)); c.curve_to(-w * .8, -390, w * .8, -390, w, -270 + 40 * (1 - open_))
+    for i in range(4):
+        xa = w - (i + 1) * 2 * w / 4; c.curve_to(xa + w / 4 + 10, -290, xa + w / 4 - 10, -290, xa, -270 + 40 * (1 - open_))
+    c.close_path(); fill(c, col)
+    c.restore()
+
+def rain(c, x0, y0, x1, y1, t, density=60, k=1.0, seed=5, col=(150, 170, 186), slant=.18):
+    """Falling rain streaks inside a box; k scales how hard it pours."""
+    if k <= .01: return
+    r = random.Random(seed)
+    H = y1 - y0
+    for i in range(int(density * k)):
+        x = r.uniform(x0, x1); sp = r.uniform(1100, 1500); ph = r.random()
+        y = y0 + ((ph * H + t * sp) % H); L = r.uniform(30, 60)
+        c.move_to(x - slant * (y - y0) * .1, y); c.line_to(x - slant * (y - y0) * .1 - slant * L, y + L)
+        stroke(c, col, 3, .7 * k)
