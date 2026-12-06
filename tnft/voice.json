@@ -1,0 +1,10 @@
+{
+  "voice_name": "Roger - Laid-Back, Casual, Resonant",
+  "voice_id": "CwhRBWXzGAHq8TQ4Fs17",
+  "model_id": "eleven_v4",
+  "output_format": "mp3_44100_192",
+  "language_code": "en",
+  "voice_settings": null,
+  "seed": null,
+  "_note": "voice_settings null = Roger's saved defaults in your ElevenLabs account (what the website uses unless you moved the sliders). To pin exact values, replace null with e.g. {\"stability\": 0.5, \"similarity_boost\": 0.75, \"speed\": 1.0}. Set seed to an integer for more repeatable takes."
+}
