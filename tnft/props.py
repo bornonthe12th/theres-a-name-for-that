@@ -536,3 +536,101 @@ def rain(c, x0, y0, x1, y1, t, density=60, k=1.0, seed=5, col=(150, 170, 186), s
         y = y0 + ((ph * H + t * sp) % H); L = r.uniform(30, 60)
         c.move_to(x - slant * (y - y0) * .1, y); c.line_to(x - slant * (y - y0) * .1 - slant * L, y + L)
         stroke(c, col, 3, .7 * k)
+
+# ---------------- doorway effect (ep07): doorways, tethered thought balloons, fridge, floor plans ----------------
+DOOR = (184, 150, 112); DOOR_D = (140, 108, 76); FRIDGE = (234, 236, 234); FRIDGE_D = (176, 182, 184)
+
+def partition(c, x0, x1, top, lintel, floor, wall=(214, 200, 180), trim=(246, 243, 236), door_open=1.0, leaf_side=1):
+    """Cut-away interior wall between two rooms (dollhouse view): solid header from `top` down to `lintel`,
+    an open doorway below it to `floor`, white door trim, and the door leaf swung open toward leaf_side."""
+    c.rectangle(x0, top, x1 - x0, lintel - top); fill(c, wall)
+    c.move_to(x0, top); c.line_to(x0, lintel); c.move_to(x1, top); c.line_to(x1, lintel); stroke(c, dull(wall, .3), 3)
+    rr(c, x0 - 14, lintel - 16, x1 + 14, lintel + 6, 4); fill(c, trim)            # lintel trim
+    for px in (x0 - 14, x1 + 2):                                                     # jambs (thin posts)
+        c.rectangle(px, lintel, 12, floor - lintel); fill(c, trim, .9)
+    if door_open > 0:                                                                # open leaf, seen edge-on-ish
+        hx = x1 + 2 if leaf_side > 0 else x0 - 14
+        w = 26 + 120 * door_open
+        xa = hx + 12 if leaf_side > 0 else hx - w
+        c.move_to(xa, lintel + 6); c.line_to(xa + w, lintel + 26 if leaf_side > 0 else lintel + 6)
+        c.line_to(xa + w, floor - 10 if leaf_side > 0 else floor - 30); c.line_to(xa, floor - 30 if leaf_side < 0 else floor - 10)
+        if leaf_side > 0: c.line_to(xa, floor - 10)
+        c.close_path(); fill(c, DOOR); c.arc(xa + (w - 22 if leaf_side > 0 else 22), (lintel + floor) / 2, 7, 0, 2 * math.pi); fill(c, DOOR_D)
+
+def door_front(c, cx, floor, w=220, h=470, col=DOOR, open_=0.0, frame=(246, 243, 236), dark=(70, 66, 62)):
+    """A doorway seen from the front: frame, dark opening, door leaf that swings open (0 closed .. 1 open)."""
+    x0, y0 = cx - w / 2, floor - h
+    c.rectangle(x0 - 18, y0 - 18, w + 36, h + 18); fill(c, frame)
+    c.rectangle(x0, y0, w, h); fill(c, dark)
+    lw = w * (1 - .78 * open_)
+    c.rectangle(x0, y0, lw, h); fill(c, col)
+    if open_ < .9:
+        for i in range(2): rr(c, x0 + lw * .14, y0 + 30 + i * h * .48, x0 + lw * .86, y0 + h * .44 + i * h * .48, 4); stroke(c, dull(col, .3), 3)
+    c.arc(x0 + lw - 22, y0 + h * .52, 9, 0, 2 * math.pi); fill(c, (204, 168, 84))
+
+def scissors(c, x, y, s=1.0, col=(60, 58, 56), open_=.35):
+    """Scissors icon pointing up, centred at (x, y)."""
+    c.save(); c.translate(x, y); c.scale(s, s)
+    for sgn in (-1, 1):
+        c.save(); c.rotate(sgn * open_ * .5)
+        c.move_to(0, 0); c.line_to(sgn * 8, -70); c.line_to(sgn * -4, -6); c.close_path(); fill(c, (150, 156, 162))
+        c.move_to(0, 0); c.line_to(sgn * 8, -70); stroke(c, col, 3)
+        c.restore()
+        c.save(); c.rotate(-sgn * open_ * .5)
+        c.translate(sgn * 18, 30); c.scale(1, 1.25); c.arc(0, 0, 15, 0, 2 * math.pi); c.restore(); stroke(c, col, 7)
+    c.arc(0, 0, 5, 0, 2 * math.pi); fill(c, col)
+    c.restore()
+
+def question(c, x, y, s=1.0, col=(60, 58, 56)):
+    """Hand-drawn question mark centred at (x, y)."""
+    c.save(); c.translate(x, y); c.scale(s, s)
+    c.move_to(-22, -24); c.curve_to(-22, -58, 26, -60, 26, -28); c.curve_to(26, -6, 2, -4, 2, 16); stroke(c, col, 10)
+    c.arc(2, 38, 7, 0, 2 * math.pi); fill(c, col)
+    c.restore()
+
+def thought_balloon(c, x, y, r, anchor=None, col=YEL, a=1.0, snap=0.0, icon=None, sway=0.0):
+    """A thought as a balloon on a string. (x, y) balloon centre; anchor = (x, y) the string is tied to.
+    snap 0..1: string broken (dangling, fading). icon(c, x, y, s) draws the thought inside."""
+    if a <= .01: return
+    c.save(); c.push_group()
+    ky = y + r * 1.16
+    if anchor is not None:
+        ax, ay = anchor
+        if snap <= 0:
+            c.move_to(x, ky + 8); c.curve_to(x + 30 * math.sin(sway), (ky + ay) / 2, ax - 20, (ky + ay) / 2 + 40, ax, ay); stroke(c, (90, 84, 76), 3)
+        else:   # broken string dangles from the knot
+            L = 160 * (1 - .4 * snap)
+            c.move_to(x, ky + 8); c.curve_to(x + 22, ky + L * .4, x - 22, ky + L * .7, x + 6 * math.sin(sway * 3), ky + L); stroke(c, (90, 84, 76), 3)
+    c.save(); c.translate(x, y); c.scale(1, 1.16); c.arc(0, 0, r, 0, 2 * math.pi); c.restore(); fill(c, col)
+    c.save(); c.translate(x - r * .38, y - r * .45); c.scale(.6, 1); c.arc(0, 0, r * .2, 0, 2 * math.pi); c.restore(); fill(c, (255, 252, 240), .55)
+    c.move_to(x - 10, ky + 10); c.line_to(x + 10, ky + 10); c.line_to(x, ky - 4); c.close_path(); fill(c, dull(col, .25))
+    if icon: icon(c, x, y, r / 80)
+    c.pop_group_to_source(); c.paint_with_alpha(a); c.restore()
+
+def fridge(c, x0, y0, w, h, open_=0.0, t=0.0):
+    rr(c, x0, y0, x0 + w, y0 + h, 18); fill(c, FRIDGE); rr(c, x0, y0, x0 + w, y0 + h, 18); stroke(c, FRIDGE_D, 4)
+    c.move_to(x0 + 6, y0 + h * .36); c.line_to(x0 + w - 6, y0 + h * .36); stroke(c, FRIDGE_D, 4)
+    for yy in (y0 + h * .12, y0 + h * .46):
+        rr(c, x0 + 18, yy, x0 + 30, yy + h * .16, 5); fill(c, FRIDGE_D)
+    for i, (dx, dy, col) in enumerate([(.55, .1, RED), (.75, .2, GREEN), (.6, .55, YEL)]):   # magnets / a note
+        rr(c, x0 + w * dx, y0 + h * dy, x0 + w * dx + 34, y0 + h * dy + 40, 4); fill(c, col, .85)
+
+def mini_person(c, x, y, s=1.0, col=(60, 58, 56)):
+    """Tiny pictogram person, feet at (x, y)."""
+    c.save(); c.translate(x, y); c.scale(s, s)
+    c.arc(0, -98, 18, 0, 2 * math.pi); fill(c, col)
+    c.move_to(-26, 0); c.curve_to(-30, -70, 30, -70, 26, 0); c.close_path(); fill(c, col)
+    c.restore()
+
+def floor_plan(c, x0, y0, x1, y1, rooms=3, door=70, col=(60, 58, 56), floor=(226, 220, 206), table=None):
+    """Top-down plan of rooms in a row joined by doorways in the dividing walls."""
+    c.rectangle(x0, y0, x1 - x0, y1 - y0); fill(c, floor)
+    w = (x1 - x0) / rooms; cy = (y0 + y1) / 2
+    c.rectangle(x0, y0, x1 - x0, y1 - y0); stroke(c, col, 10)
+    for i in range(1, rooms):
+        xx = x0 + i * w
+        c.move_to(xx, y0); c.line_to(xx, cy - door / 2); c.move_to(xx, cy + door / 2); c.line_to(xx, y1); stroke(c, col, 8)
+        c.move_to(xx, cy - door / 2); c.arc(xx, cy - door / 2, door, math.pi / 2, math.pi / 2 + .9); stroke(c, col, 2, .5)
+    for i in range(rooms):
+        rx = x0 + (i + .5) * w
+        rr(c, rx - 34, y0 + 26, rx + 34, y0 + 62, 6); fill(c, WOOD)
