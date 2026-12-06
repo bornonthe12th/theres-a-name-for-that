@@ -536,3 +536,81 @@ def rain(c, x0, y0, x1, y1, t, density=60, k=1.0, seed=5, col=(150, 170, 186), s
         y = y0 + ((ph * H + t * sp) % H); L = r.uniform(30, 60)
         c.move_to(x - slant * (y - y0) * .1, y); c.line_to(x - slant * (y - y0) * .1 - slant * L, y + L)
         stroke(c, col, 3, .7 * k)
+
+# --- ep07 gaslighting: Victorian gas lamp, picture frame, stage curtains ---
+def lamp_glow(c, x, y, r, k, col=(255, 226, 150)):
+    """Soft warm halo of radius r around (x, y); k = brightness 0..1."""
+    if k <= .01: return
+    g = cairo.RadialGradient(x, y, 4, x, y, r)
+    g.add_color_stop_rgba(0, *rgb(col), .55 * k); g.add_color_stop_rgba(.45, *rgb(col), .22 * k)
+    g.add_color_stop_rgba(1, *rgb(col), 0)
+    c.set_source(g); c.arc(x, y, r, 0, 2 * math.pi); c.fill()
+
+def gas_lamp(c, x, y, s=1.0, flame=1.0, t=0.0, seed=0, wall=True, glow=True):
+    """Wall-mounted gas lamp; (x, y) = centre of the flame. flame 0..1 sets the flame height and glow."""
+    flick = 1 + .05 * math.sin(t * 13 + seed) + .03 * math.sin(t * 29 + seed * 2)
+    if glow: lamp_glow(c, x, y, 320 * s * (.35 + .65 * flame), flame)
+    c.save(); c.translate(x, y); c.scale(s, s)
+    if wall:   # bracket arm to the wall plate on the left
+        rr(c, -150, 70, -128, 150, 8); fill(c, BRASS_D)
+        c.move_to(-140, 110); c.curve_to(-90, 110, -40, 130, 0, 120); stroke(c, BRASS_D, 12)
+    # fount / burner cup
+    c.move_to(-34, 130); c.line_to(34, 130); c.line_to(22, 92); c.line_to(-22, 92); c.close_path(); fill(c, BRASS)
+    rr(c, -26, 84, 26, 96, 4); fill(c, BRASS_D)
+    # flame (teardrop)
+    h = 70 * flame * flick; w = 15 + 9 * flame
+    if flame > .02:
+        c.move_to(0, 80 - h - 10); c.curve_to(w * 1.3, 80 - h * .45, w, 82, 0, 84); c.curve_to(-w, 82, -w * 1.3, 80 - h * .45, 0, 80 - h - 10)
+        fill(c, (246, 190, 92), .95)
+        c.move_to(0, 80 - h * .55); c.curve_to(w * .6, 80 - h * .2, w * .5, 82, 0, 84); c.curve_to(-w * .5, 82, -w * .6, 80 - h * .2, 0, 80 - h * .55)
+        fill(c, (255, 244, 210), .95)
+        c.arc(0, 82, 6, 0, 2 * math.pi); fill(c, (96, 130, 200), .7)
+    # glass chimney
+    c.move_to(-30, 86); c.curve_to(-58, 40, -58, -10, -26, -40); c.line_to(-22, -80); c.line_to(22, -80); c.line_to(26, -40)
+    c.curve_to(58, -10, 58, 40, 30, 86); c.close_path()
+    fill(c, (250, 248, 240), .18)
+    c.move_to(-30, 86); c.curve_to(-58, 40, -58, -10, -26, -40); c.line_to(-22, -80); c.line_to(22, -80); c.line_to(26, -40)
+    c.curve_to(58, -10, 58, 40, 30, 86); stroke(c, (120, 114, 104), 3, .8)
+    c.move_to(-36, 40); c.curve_to(-40, 10, -34, -14, -22, -30); stroke(c, (255, 255, 255), 5, .5)
+    c.restore()
+
+def gas_valve(c, x, y, s=1.0, turn=0.0):
+    """Little brass tap on a pipe; turn 0..1 rotates the handle (closing the valve)."""
+    c.save(); c.translate(x, y); c.scale(s, s)
+    c.move_to(-90, 0); c.line_to(90, 0); stroke(c, BRASS_D, 16)
+    c.arc(0, 0, 18, 0, 2 * math.pi); fill(c, BRASS)
+    c.save(); c.rotate(-turn * math.pi / 2); rr(c, -6, -64, 6, 0, 5); fill(c, (60, 58, 56)); c.restore()
+    c.restore()
+
+def picture_frame(c, x0, y0, w, h, gone=0.0, col=(168, 120, 70), art=(150, 170, 160)):
+    """Gilt frame. gone 0..1 fades the picture out, leaving a pale patch on the wall."""
+    rr(c, x0, y0, x0 + w, y0 + h, 4); fill(c, (255, 250, 236), .35 * gone)
+    if gone < 1:
+        c.push_group()
+        rr(c, x0, y0, x0 + w, y0 + h, 4); fill(c, col)
+        rr(c, x0 + 14, y0 + 14, x0 + w - 14, y0 + h - 14, 2); fill(c, art)
+        c.move_to(x0 + 14, y0 + h - 14); c.line_to(x0 + w * .4, y0 + h * .45); c.line_to(x0 + w * .6, y0 + h * .65)
+        c.line_to(x0 + w * .78, y0 + h * .4); c.line_to(x0 + w - 14, y0 + h - 14); c.close_path(); fill(c, (90, 120, 104))
+        c.arc(x0 + w * .72, y0 + h * .28, w * .07, 0, 2 * math.pi); fill(c, (240, 220, 160))
+        c.pop_group_to_source(); c.paint_with_alpha(1 - gone)
+    c.set_dash([10, 8]); rr(c, x0, y0, x0 + w, y0 + h, 4); stroke(c, (120, 114, 104), 3, gone); c.set_dash([])
+
+def stage_curtains(c, W, y0, y1, open_=1.0, col=(140, 52, 46)):
+    """Theatre proscenium: pelmet + two drapes that part as open_ goes 0 -> 1."""
+    half = W / 2 * (1 - .78 * open_)
+    for side in (-1, 1):
+        x_out = 0 if side < 0 else W
+        xi = half if side < 0 else W - half          # inner edge of this drape
+        c.move_to(x_out, y0); c.line_to(xi, y0)
+        c.curve_to(xi + side * 30, (y0 + y1) / 2, xi - side * 10, y1 - 80, xi + side * 40, y1)
+        c.line_to(x_out, y1); c.close_path(); fill(c, col)
+        for k in range(1, 4):
+            xf = x_out + (xi - x_out) * k / 4
+            c.move_to(xf, y0); c.line_to(xf + side * 12, y1); stroke(c, dull_dk(col), 4, .5)
+    rr(c, 0, y0 - 20, W, y0 + 70, 0); fill(c, dull_dk(col, .8))
+    c.move_to(0, y0 + 70)
+    for i in range(13):
+        c.curve_to(W * (i + .25) / 12, y0 + 110, W * (i + .75) / 12, y0 + 110, W * (i + 1) / 12, y0 + 70)
+    fill(c, dull_dk(col, .8))
+
+def dull_dk(col, f=.72): return tuple(int(v * f) for v in col)
